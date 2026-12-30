@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "walk": {
+    "right": {
+      "source": "assets/elaina/walk/gait_right",
+      "mode": "ordered_cycle",
+      "variants": [
+        "walk/gait_right/001.png",
+        "walk/gait_right/002.png",
+        "walk/gait_right/003.png",
+        "walk/gait_right/004.png"
+      ]
+    },
+    "left": {
+      "source": "assets/elaina/walk/gait_left",
+      "mode": "ordered_cycle",
+      "variants": [
+        "walk/gait_left/001.png",
+        "walk/gait_left/002.png",
+        "walk/gait_left/003.png",
+        "walk/gait_left/004.png"
+      ]
+    }
+  },
+  "turn": {
+    "left_to_right": {
+      "frames": [
+        "walk/turn/left_to_right/001.png",
+        "walk/turn/left_to_right/002.png",
+        "walk/turn/left_to_right/003.png",
+        "walk/turn/left_to_right/004.png",
+        "walk/turn/left_to_right/005.png"
+      ],
+      "fps": 8,
+      "mode": "ordered_numeric",
+      "frame_duration_ms": 120
+    },
+    "right_to_left": {
+      "frames": [
+        "walk/turn/right_to_left/001.png",
+        "walk/turn/right_to_left/003.png",
+        "walk/turn/right_to_left/004.png",
+        "walk/turn/right_to_left/005.png",
+        "walk/turn/right_to_left/006.png"
+      ],
+      "fps": 8,
+      "mode": "ordered_numeric",
+      "frame_duration_ms": 120
+    }
+  }
+}

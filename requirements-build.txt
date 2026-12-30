@@ -1,0 +1,4 @@
+# Tested Windows x64 release environment, Python 3.14.2.
+PySide6==6.12.0
+PyInstaller==6.22.3
+pytest==9.1.1

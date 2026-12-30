@@ -1,0 +1,59 @@
+# Python cache and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local tooling
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+.pytest-tmp-validation*/
+journal-v1*.json
+memories-v1.json
+before-import*.json
+runtime-preferences-v1.json
+window-layout-v1.json
+*.preserved
+.journal-*
+session.lock
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+/.author-vault/
+agent-v*.json
+agent-key*.json
+*.pfx
+*.pem
+*.key
+*.sig
+
+# Runtime and local-generated files
+logs/
+*.log
+config/asset_report.json
+
+# IDE/editor and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+/.author-vault/
+*.pem
+*.pfx
+*.sig
+*.key
+agent-*.json

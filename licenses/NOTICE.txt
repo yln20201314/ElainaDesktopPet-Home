@@ -1,0 +1,25 @@
+伊蕾娜 · 旅行手帐  2.2.2
+桌宠开发 @yln20201314 · Windows x64 构建所含组件
+
+本包包含项目原有的角色设计、角色图像、程序图标和动画帧。新动作沿用项目提供的原图。角色、作品名称、标识与相关原画的权属及商业授权范围尚未核实。对外分发和销售前请取得相应许可，并核对所用组件的再分发条款。此构建未签名，也未附带对这些素材的再授权。
+
+ElainaVoice.exe 是本项目的本机听写辅助程序，调用 Windows 自带的 .NET Framework System.Speech。安装包不包含中文语音包、模型权重或角色配音。
+
+Qt 6.12.0、PySide6 6.12.0、Shiboken6 6.12.0
+作为独立共享库和 Python 扩展随应用加载，文件位于 _internal/PySide6 和 _internal/shiboken6。包内附有 LGPL-3.0-only.txt 和 GPL-3.0-only.txt。项目未修改这些库的源代码。允许按有关许可证替换兼容库，以及为调试上述库的修改进行必要的逆向分析。使用兼容的动态库时请保留目录结构和 ABI。
+https://www.qt.io/licensing/
+https://download.qt.io/archive/qt/
+https://download.qt.io/official_releases/QtForPython/
+https://code.qt.io/cgit/pyside/pyside-setup.git/
+
+Python 3.14.2
+运行时与标准库许可文本见 Python/LICENSE.txt，其中包括上游的第三方声明。
+https://www.python.org/downloads/release/python-3142/
+
+PyInstaller 6.22.3
+应用使用 PyInstaller 的 Windows 引导程序。见 PyInstaller/COPYING.txt。
+https://pyinstaller.org/
+
+本包中还包含 Python 和 Qt 运行所需的 Windows 运行库、OpenSSL 和 libffi 等依赖。保留各组件自有的版权、许可声明与适用的使用条款。本说明不替代完整许可文本，也不代表已经完成面向公开发行的授权审计。
+
+图像由项目提供的原图与内置 image_gen 制作，提示音由 Sound 制作。具体许可范围见本项目随附的 LICENSE 和 CREDITS.txt。聊天默认仅使用本地回复。应用未内置第三方模型、服务账号、API 凭据或个人手帐。

@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "default_anchor": [
+    0.5,
+    1.0
+  ],
+  "clips": {
+    "initial": {
+      "source": "idle",
+      "sequence": [
+        1
+      ],
+      "fps": 1,
+      "loop": true,
+      "priority": 100,
+      "interruptible": true
+    },
+    "idle": {
+      "source": "idle",
+      "sequence": [
+        1,
+        2,
+        3,
+        2
+      ],
+      "fps": 3.2,
+      "loop": true,
+      "loop_start": 0,
+      "anchor": [
+        0.5,
+        1.0
+      ],
+      "priority": 0
+    },
+    "blink": {
+      "source": "blink",
+      "sequence": [
+        1,
+        2,
+        3,
+        2,
+        1
+      ],
+      "fps": 16.666666666666668,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 20,
+      "frame_duration_ms": 60
+    },
+    "walk": {
+      "source": "walk/gait_right",
+      "sequence": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fps": 7.69,
+      "frame_duration_ms": 130,
+      "loop": true,
+      "ping_pong": false,
+      "priority": 5
+    },
+    "sit_enter": {
+      "source": "sit",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 7,
+      "loop": false,
+      "next_state": "SIT",
+      "priority": 25
+    },
+    "sit": {
+      "source": "sit",
+      "sequence": [
+        5,
+        7,
+        6,
+        7
+      ],
+      "fps": 7,
+      "frame_duration_ms": 140,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_cycle_left": {
+      "source": "sit",
+      "sequence": [5, 9, 8, 9],
+      "fps": 7,
+      "frame_duration_ms": 140,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_cycle_soft_right": {
+      "source": "sit",
+      "sequence": [5, 7, 5, 7],
+      "fps": 5.5,
+      "frame_duration_ms": 180,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_cycle_soft_left": {
+      "source": "sit",
+      "sequence": [5, 9, 5, 9],
+      "fps": 5.5,
+      "frame_duration_ms": 180,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_cycle_pause_short": {
+      "source": "sit",
+      "sequence": [5],
+      "fps": 1,
+      "frame_duration_ms": 900,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_cycle_pause_long": {
+      "source": "sit",
+      "sequence": [5],
+      "fps": 0.5,
+      "frame_duration_ms": 1800,
+      "loop": false,
+      "priority": 5,
+      "next_state": null
+    },
+    "sit_exit": {
+      "source": "sit",
+      "sequence": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "fps": 7,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 25
+    },
+    "sleep_enter": {
+      "source": "sleep",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "fps": 7,
+      "loop": false,
+      "next_state": "SLEEP",
+      "priority": 25
+    },
+    "sleep": {
+      "source": "sleep",
+      "sequence": [
+        9,
+        8,
+        9,
+        8
+      ],
+      "fps": 1.5,
+      "loop": true,
+      "priority": 5
+    },
+    "sleep_exit": {
+      "source": "sleep",
+      "sequence": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "fps": 6,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 25
+    },
+    "happy_enter": {
+      "source": "happy",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "fps": 8.333333333333334,
+      "loop": true,
+      "next_state": "IDLE",
+      "priority": 40,
+      "frame_duration_ms": 120,
+      "repeat_count": 3
+    },
+    "happy": {
+      "source": "happy",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "fps": 8.333333333333334,
+      "loop": true,
+      "priority": 15,
+      "frame_duration_ms": 120,
+      "repeat_count": 3,
+      "next_state": "IDLE"
+    },
+    "happy_exit": {
+      "source": "happy",
+      "sequence": [
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "fps": 8,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 35
+    },
+    "angry_enter": {
+      "source": "angry",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 8,
+      "loop": false,
+      "next_state": "ANGRY",
+      "priority": 80,
+      "interruptible": false
+    },
+    "angry": {
+      "source": "angry",
+      "sequence": [
+        4,
+        5,
+        4,
+        5
+      ],
+      "fps": 3,
+      "loop": true,
+      "priority": 70,
+      "interruptible": true
+    },
+    "angry_exit": {
+      "source": "angry",
+      "sequence": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "fps": 7,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 60
+    },
+    "grab_enter": {
+      "source": "grab_enter",
+      "sequence": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fps": 10,
+      "frame_duration_ms": 100,
+      "loop": false,
+      "next_state": "GRAB_HOLD",
+      "priority": 90,
+      "interruptible": false
+    },
+    "grab_hold": {
+      "source": "grab_hold",
+      "sequence": [
+        1,
+        2,
+        3
+      ],
+      "fps": 6,
+      "frame_duration_ms": 160,
+      "loop": true,
+      "priority": 85,
+      "interruptible": false
+    },
+    "drop_fall": {
+      "source": "drop_fall",
+      "sequence": [
+        1,
+        2
+      ],
+      "fps": 8,
+      "frame_duration_ms": 125,
+      "loop": true,
+      "priority": 80,
+      "interruptible": false
+    },
+    "land_impact": {
+      "source": "land_impact",
+      "sequence": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fps": 10,
+      "frame_duration_ms": 100,
+      "loop": false,
+      "next_state": "FALLEN",
+      "priority": 80,
+      "interruptible": false
+    },
+    "fallen": {
+      "source": "fallen",
+      "sequence": [
+        1,
+        2
+      ],
+      "fps": 2,
+      "frame_duration_ms": 500,
+      "loop": false,
+      "next_state": "GET_UP",
+      "priority": 70,
+      "interruptible": false
+    },
+    "get_up": {
+      "source": "get_up",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 8,
+      "frame_duration_ms": 125,
+      "loop": false,
+      "next_state": "IDLE",
+      "priority": 70,
+      "interruptible": false
+    }
+  }
+}

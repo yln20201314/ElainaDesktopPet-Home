@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "window": {
+    "scale": 0.24,
+    "always_on_top": true,
+    "x": -1,
+    "y": -1,
+    "click_through": false
+  },
+  "behavior": {
+    "enabled": true,
+    "auto_walk": true,
+    "show_bubbles": true
+  },
+  "debug": {
+    "enabled": false,
+    "log_level": "INFO"
+  },
+  "startup": {
+    "start_in_tray": false
+  }
+}

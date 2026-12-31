@@ -1,0 +1,13 @@
+{
+  "name": "dsh-elaina-pet",
+  "version": "1.0.0",
+  "description": "伊蕾娜桌宠 · 本机任务状态与单次配对",
+  "type": "module",
+  "main": "index.js",
+  "author": "yln20201314",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "files": ["index.js", "events.js", "cordis.patch.yml", "README.md", "LICENSE"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "engines": { "dsh": ">=0.3.0-rc.5 <0.4.0" }
+}

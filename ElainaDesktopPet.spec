@@ -16,6 +16,8 @@ archive = build_artwork(project, paths)
 files = [(str(project/rel), str(rel.parent)) for rel in paths if not is_artwork(rel)]
 files.append((str(archive), "."))
 files.append((str(project / 'build/voice/ElainaVoice.exe'), '.'))
+for name in ('index.js', 'events.js', 'package.json', 'cordis.patch.yml', 'README.md', 'LICENSE'):
+    files.append((str(project / 'plugins/dsh-elaina-pet' / name), 'plugins/dsh-elaina-pet'))
 files.extend([(str(project / 'licenses'), 'licenses'),
               (str(Path(sys.base_prefix)/'LICENSE.txt'), 'licenses/Python'),
               (str(distribution('pyinstaller').locate_file(next(f for f in distribution('pyinstaller').files

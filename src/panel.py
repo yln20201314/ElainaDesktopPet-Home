@@ -48,6 +48,7 @@ from .artwork import artwork_path
 from .author import RIGHTS_NOTICE, AuthorPage
 from .chat_dialog import ChatPane
 from .companion import countdown
+from .dsh_pane import copy_plugin_path
 from .journal import (
     AURAS,
     BADGES,
@@ -64,6 +65,7 @@ from .journal import (
 )
 from .memory_card import MemoryCard
 from .version import AUTHOR_HANDLE, VERSION
+from .voice_lines import GREETING
 from .style import INK, PURPLE, box, button, dark_mode, icon, label, row, sheet, symbol, tint_icons
 
 MUTED = "#766e89"
@@ -470,6 +472,8 @@ class TravelPanel(QDialog):
 
     def changeEvent(self, event):
         super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and self.isMinimized() and hasattr(self, "chat_pane"):
+            self.chat_pane.leave_dsh()
         if (event.type() == QEvent.ActivationChange and not self.isActiveWindow()) or (
             event.type() == QEvent.WindowStateChange and self.isMinimized()
         ):
@@ -1362,7 +1366,7 @@ class TravelPanel(QDialog):
                     ("effects", "魔法与光效"),
                     ("bubbles", "对话气泡"),
                     ("greeting", "启动问候"),
-                    ("voice", "系统中文朗读"),
+                    ("voice", "朗读回复与互动"),
                     ("petting", "轻抚帽子"),
                     ("ambient", "主动搭话"),
                 ),
@@ -1420,6 +1424,40 @@ class TravelPanel(QDialog):
         groups[2][0].addWidget(
             label("勿扰期间不显示气泡、不朗读或推送提醒，待办仍保留在清单中。", 12, MUTED, wrap=True)
         )
+        voice = card("朗读音色", "mic")
+        jp = self.c.japanese
+        self.voice_choice = QComboBox()
+        self.voice_choice.setAccessibleName("朗读音色")
+        if jp.available:
+            self.voice_choice.addItem("伊蕾娜 · 日语（自动）", "auto")
+            self.voice_choice.addItem("伊蕾娜 · 日语（CPU）", "cpu")
+        self.voice_choice.addItem("Windows · 系统中文", "system")
+        self.voice_choice.setCurrentIndex(self.voice_choice.findData(jp.mode))
+        self.voice_choice.activated.connect(self.choose_voice)
+        voice.addWidget(row(self.voice_choice, button("试听", self.test_voice), button("停止", self.c.stop_voice), None))
+        voice.addWidget(label(
+            "文字保持中文。常用台词直接播放，新回复在本机翻译并合成。首次加载较慢，自动模式优先用独立显卡。"
+            if jp.available else "当前使用系统中文。安装日语语音包后重新启动，即可选择伊蕾娜音色。",
+            12, MUTED, wrap=True,
+        ))
+        self.voice_status = label("", 12, MUTED, wrap=True)
+        jp.changed.connect(self.update_voice_status)
+        voice.addWidget(self.voice_status)
+        self.update_voice_status()
+        dsh = card("DeepSeek Harness · 可选插件", "wand")
+        self.dsh_check = QCheckBox("DSH 联动")
+        self.dsh_check.setEnabled(self.c.dsh.directory is not None)
+        self.dsh_check.clicked.connect(self.c.dsh.enable)
+        self.dsh_status = label("", 13, PURPLE, wrap=True)
+        dsh.addWidget(row(self.dsh_check, self.dsh_status, None,
+                          button("复制插件路径", lambda: copy_plugin_path(self.c))))
+        dsh.addWidget(label(
+            "在 DSH 的「插件 → 添加插件」粘贴本机路径，安装并启用。日常只接收任务状态。"
+            "在「悄悄话 → DSH 任务」用一次性任务码单独发送任务，审批仍在 DSH 中进行。",
+            12, MUTED, wrap=True,
+        ))
+        self.c.dsh.changed.connect(self.update_dsh)
+        self.update_dsh()
         system = card("快捷键与存档", "settings")
         for k, text in (
             ("hotkeys", "全局快捷键    Ctrl + Alt + E  打开手帐     Ctrl + Alt + H  显示或隐藏桌宠"),
@@ -1450,6 +1488,27 @@ class TravelPanel(QDialog):
         )
         layout.addStretch()
         return body
+
+    def update_dsh(self):
+        self.dsh_check.setChecked(self.c.dsh.enabled)
+        self.dsh_status.setText(self.c.dsh.status)
+
+    def update_voice_status(self):
+        self.voice_status.setText(self.c.japanese.status)
+        self.voice_status.setVisible(bool(self.c.japanese.status))
+
+    def choose_voice(self, index):
+        self.c.stop_voice()
+        if not self.c.japanese.choose(self.voice_choice.itemData(index)):
+            self.voice_choice.setCurrentIndex(self.voice_choice.findData(self.c.japanese.mode))
+        elif self.j.options["voice"]:
+            self.c.speak(GREETING)
+
+    def test_voice(self):
+        if self.c.quiet:
+            self.message("勿扰期间不会朗读。")
+        else:
+            self.c.speak(GREETING, preview=True)
 
     def rename(self):
         name = clean_line(self.nickname.text()) or "旅行者"

@@ -46,6 +46,7 @@ def validate_bundle(folder):
 
 def validate_contents(folder):
     helper = folder / "_internal/ElainaVoice.exe"
+    plugin = Path("plugins/dsh-elaina-pet/package.json")
     allowed = {"settings.json", "dialogue.json", "behavior.json", "animations.json", "walk.json"}
     for item in folder.rglob("*"):
         name = item.name.lower()
@@ -56,6 +57,7 @@ def validate_contents(folder):
             or name.endswith((".log", ".preserved", ".lock", ".bak", ".tmp"))
             or (
                 name.endswith(".json") and (name not in allowed or item.parent != folder / "_internal/config")
+                and not (item == folder / "_internal" / plugin and item.read_bytes() == (ROOT / plugin).read_bytes())
             )
         ):
             raise RuntimeError("Unexpected private or development data")

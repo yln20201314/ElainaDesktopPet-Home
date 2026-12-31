@@ -15,9 +15,12 @@ from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from .artwork import artwork_path
 from .cues import Sounds
 from .desktop import Shortcuts, fullscreen
+from .dsh_link import DshLink, FLAG as DSH_FLAG, LINK as DSH_LINK
 from .effects import Effects
 from .interaction import HeadStroke, TimerBadge
 from .journal import Journal, JournalStore, atomic_write, encode, read_save
+from .japanese_voice import JapaneseVoice, PREFERENCE as VOICE_CHOICE
+from .voice_lines import GREETING
 from .memories import FILENAME as MEMORY_FILE, MemoryStore
 from .state_machine import PetState
 from .style import MENU_STYLE, NIGHT_MENU, dark_mode
@@ -43,6 +46,12 @@ class Companion(QObject):
         self.data = self.store.load() if self.store else Journal()
         self.memories = MemoryStore(path.with_name(MEMORY_FILE) if path else None)
         self.panel = self.voice = None
+        self.japanese = JapaneseVoice(self)
+        self.japanese.notice.connect(self.feedback.emit)
+        self.dsh = DshLink(self)
+        self.dsh.event.connect(self.dsh_reaction)
+        self.dsh.notice.connect(self.feedback.emit)
+        self._last_dsh_motion = -1e9
         self.listening = False
         self.flight = None
         self.pose = None
@@ -169,6 +178,9 @@ class Companion(QObject):
                 "agent-v1.json",
                 "runtime-preferences-v1.json",
                 "window-layout-v1.json",
+                VOICE_CHOICE,
+                DSH_FLAG,
+                DSH_LINK,
                 "session.lock",
             }
             name = path.resolve().name.casefold()
@@ -262,13 +274,16 @@ class Companion(QObject):
             self.sounds.stop()
         elif key == "voice":
             if value:
-                self.speak("你好呀，今天也一起旅行吧。")
+                self.speak(GREETING)
             else:
                 self.stop_voice()
         self.mark()
 
-    def speak(self, message):
-        if self.listening or self.quiet or not self.data.options["voice"]:
+    def speak(self, message, *, preview=False):
+        if self.listening or self.quiet or self.closing or self.pet.isolated or not (preview or self.data.options["voice"]):
+            return
+        if self.japanese.mode != "system":
+            self.japanese.say(message)
             return
         try:
             if self.voice is None:
@@ -287,6 +302,7 @@ class Companion(QObject):
             self.mark("未找到系统中文语音，请先安装 Windows 中文语音包。")
 
     def stop_voice(self):
+        self.japanese.stop()
         if self.listening and self.panel and hasattr(self.panel, "chat_pane"):
             self.panel.chat_pane.dictation.stop()
         if self.voice is not None:
@@ -298,6 +314,35 @@ class Companion(QObject):
             return
         if self.data.options["chime" if name == "chime" else "game_sound"]:
             self.sounds.play(name)
+
+    def dsh_reaction(self, state):
+        p = self.pet
+        if (self.quiet or self.listening or self.closing or self.full_hidden or self.flight
+                or not p.isVisible() or p._paused_at is not None or p._context_menu_open
+                or p._press_active or p._bubble_important or p.focus_timer.active):
+            return
+        current = p.state_machine.current
+        if current not in (PetState.IDLE, PetState.BLINK, PetState.READ):
+            return
+        now = time.monotonic()
+        if state == "thinking" and now - self._last_dsh_motion > 12 and not self.pose:
+            self.show_pose("read")
+            self._last_dsh_motion = now
+        elif state == "working" and now - getattr(self, "_last_dsh_magic", -1e9) > 10:
+            self.overlay.burst("magic")
+            self._last_dsh_magic = now
+        elif state in ("approval", "done", "cancelled", "failed"):
+            line = {
+                "approval": "DSH 在等你确认或回答，去看一眼吧。",
+                "done": "DSH 这次的任务完成啦！",
+                "cancelled": "这次 DSH 任务已停止。",
+                "failed": "DSH 这次没能完成，去看看原因吧。",
+            }[state]
+            if state in ("done", "failed") and current != PetState.READ:
+                p._request_debug_action("happy" if state == "done" else "angry")
+            if state == "done":
+                self.overlay.burst("star")
+            p._show_bubble(line)
 
     def notify(self, message, force=False):
         if getattr(self, "_starting", False):
@@ -668,6 +713,8 @@ class Companion(QObject):
             return
         self.closing = True
         self.pulse.stop()
+        self.dsh.close()
+        self.japanese.stop(unload=True)
         self.shortcuts.close()
         self.stop_voice()
         if self.panel:

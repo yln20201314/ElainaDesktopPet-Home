@@ -57,3 +57,6 @@ Desktop.ini
 *.sig
 *.key
 agent-*.json
+/voice-ja/
+dsh-link-v1.json
+*.gguf

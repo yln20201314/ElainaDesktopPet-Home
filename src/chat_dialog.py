@@ -40,6 +40,7 @@ from .agent import (
 from .agent_credentials import valid_key
 from .agent_review import Review
 from .agent_settings import AgentSettings, LOCAL, read_bytes, request
+from .dsh_pane import DshPane
 from .memories import SAVE_ERROR
 from .memory_editor import MemoryEditor
 from .state_machine import PetState
@@ -128,9 +129,7 @@ class ChatPane(QWidget):
         self.mode.setAccessibleName("Agent 运行模式")
         self.mode.currentTextChanged.connect(self.clear)
         self.read_aloud = QCheckBox("朗读")
-        self.read_aloud.setToolTip(
-            "使用 Windows 系统中文语音朗读回复和互动提示。与个性设置同步，勿扰时静音。"
-        )
+        self.read_aloud.setToolTip("在个性设置中选择伊蕾娜日语或系统中文。勿扰时静音。")
         self.read_aloud.clicked.connect(lambda active: companion.option("voice", active))
         self.read_aloud.setChecked(companion.data.options["voice"])
         companion.changed.connect(self.sync_voice)
@@ -161,6 +160,8 @@ class ChatPane(QWidget):
         self.configure = button("连接设置", self.open_settings, "light", "settings")
         self.editor = MemoryEditor(companion.memories, self.setup.contains_key)
         self.pages.addWidget(self.editor)
+        self.dsh_page = DshPane(self)
+        self.pages.addWidget(self.dsh_page)
         self.editor.back.connect(self.back_to_chat)
         self.editor.redacted.connect(self.reset_history)
         self.memory_button = button("记忆本", self.show_memories, "light", "book")
@@ -179,7 +180,17 @@ class ChatPane(QWidget):
                 gap=7,
             )
         )
-        layout.addWidget(self.status)
+        self.dsh_button = button("DSH 任务", self.open_dsh)
+        self.dsh_button.setFixedWidth(100)
+        self.dsh_button.setVisible(companion.dsh.enabled)
+        companion.dsh.changed.connect(self.sync_dsh)
+        layout.addWidget(row(self.status, self.dsh_button))
+        self.speech_state = label("", 12, "#695d80", wrap=True)
+        self.stop_reading = button("停止朗读", companion.stop_voice, "flat")
+        self.speech_bar = row(self.speech_state, None, self.stop_reading)
+        layout.addWidget(self.speech_bar)
+        companion.japanese.changed.connect(self.sync_voice)
+        self.sync_voice()
         self.content = QStackedWidget()
         self.welcome, intro = box(card=True, pad=(12, 6, 12, 6), gap=7)
         self.portrait = QLabel()
@@ -277,6 +288,27 @@ class ChatPane(QWidget):
         )
         self.history.verticalScrollBar().setValue(self.history.verticalScrollBar().maximum())
 
+    def sync_dsh(self):
+        self.dsh_button.setVisible(self.companion.dsh.enabled)
+        self.dsh_button.setToolTip(self.companion.dsh.status)
+        if not self.companion.dsh.enabled:
+            self.leave_dsh()
+
+    def open_dsh(self):
+        if (not self.companion.dsh.enabled or self.pages.currentWidget() is not self.conversation
+                or self.reply is not None or self.turn is not None or self.dictation.active):
+            return
+        self.cancel()
+        self.companion.stop_voice()
+        self.dsh_page.reset()
+        self.pages.setCurrentWidget(self.dsh_page)
+        self.dsh_page.code.setFocus()
+
+    def leave_dsh(self):
+        if self.pages.currentWidget() is self.dsh_page:
+            self.dsh_page.reset()
+            self.pages.setCurrentWidget(self.conversation)
+
     def show_memories(self):
         self.cancel()
         self.companion.stop_voice()
@@ -290,6 +322,7 @@ class ChatPane(QWidget):
         self.input.setFocus()
 
     def hideEvent(self, event):
+        self.leave_dsh()
         self.cancel()
         self.setup.reset()
         if self.pages.currentWidget() in (self.setup, self.review):
@@ -337,6 +370,10 @@ class ChatPane(QWidget):
 
     def sync_voice(self):
         self.read_aloud.setChecked(self.companion.data.options["voice"])
+        jp = self.companion.japanese
+        self.read_aloud.setText("日语朗读" if jp.mode != "system" else "朗读")
+        self.speech_state.setText(jp.status)
+        self.speech_bar.setVisible(bool(jp.status))
 
     def toggle_listening(self):
         if self.dictation.active:
@@ -352,6 +389,7 @@ class ChatPane(QWidget):
             self.dictation.listen()
 
     def listening_changed(self, active):
+        self.dsh_button.setEnabled(not active)
         self.companion.listening = active
         self.read_aloud.setEnabled(not active)
         self.voice_button.setText("取消听写" if active else "听写")
@@ -376,6 +414,7 @@ class ChatPane(QWidget):
         )
 
     def busy(self, active):
+        self.dsh_button.setEnabled(not active)
         self.voice_button.setEnabled(not active)
         self.chips.setEnabled(not active)
         self.send_button.setEnabled(not active)
@@ -629,4 +668,5 @@ class ChatPane(QWidget):
             and self.window().isActiveWindow()
             and not self.window().isMinimized()
         ):
-            self.companion.speak(answer[:250])
+            if not self.setup.contains_key(answer):
+                self.companion.speak(answer if self.companion.japanese.mode != "system" else answer[:250])

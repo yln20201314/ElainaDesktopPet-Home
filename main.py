@@ -139,6 +139,10 @@ def run(app, data, self_test=False):
             QTimer.singleShot(0, lambda: smoke(app, window))
             QTimer.singleShot(20000, lambda: app.exit(12))
         else:
+            c.japanese.configure(data)
+            c.dsh.configure(data)
+            if c.japanese.available and not any(f.exists() for f in (c.store.path, c.store.backup, c.store.rollback)):
+                c.data.options["voice"] = True
             start_hidden = c.data.options["tray_start"] or window.settings.get("startup", {}).get(
                 "start_in_tray", False
             )

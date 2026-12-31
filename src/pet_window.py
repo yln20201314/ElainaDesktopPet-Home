@@ -1595,6 +1595,10 @@ class PetWindow(QWidget):
         phrase = self._dialogue.draw(category, fallback)
         if phrase:
             self._show_bubble(phrase, category=category)
+            c = self.companion
+            if (category in ("tap", "hat", "stroke") and not automatic and c.japanese.mode != "system"
+                    and not c.japanese.status):
+                c.speak(phrase)
             return phrase
 
     def _hide_bubble(self):

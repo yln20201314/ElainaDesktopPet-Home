@@ -32,6 +32,166 @@ def tap(pet, y=0.6):
     QTest.mouseClick(pet, Qt.LeftButton, pos=QPoint(pet.width() // 2, round(pet.height() * y)))
 
 
+@pytest.fixture
+def narration(pet, monkeypatch):
+    c = pet.companion
+    c.data.options["voice"] = True
+    c.japanese.mode = "auto"
+    lines = []
+    monkeypatch.setattr(c.japanese, "say", lines.append)
+    return lines
+
+
+@pytest.mark.parametrize("action,setup,category", [
+    ("pat", "", "pat"), ("bread", "", "bread"), ("magic", "", "magic"),
+    ("fly", "", "fly"), ("reset", "", "reset"), ("happy", "", "happy"),
+    ("angry", "", "angry"), ("sit", "", "sit"), ("stand", "sit", "stand"),
+    ("sleep", "", "sleep"), ("sleep", "sit", "sleep_seated"),
+    ("wake", "sleep", "greeting"), ("walk_left", "", "walk_left"),
+    ("walk_right", "", "walk_right"), ("walk_stop", "walk_right", "walk_stop"),
+])
+def test_tray_interactions_read_the_caption_exactly_once(pet, narration, action, setup, category):
+    if setup:
+        pet._on_pet_action(setup)
+        if setup in ("sit", "sleep"):
+            pet.player.update(2200)
+    narration.clear()
+    pet._on_tray_pet_action(action)
+    assert narration == [check(pet, category)]
+
+
+def test_every_dialogue_group_uses_its_actual_chinese_line(pet, narration):
+    for category in pet.dialogue_config["bubbles"]:
+        pet._hide_bubble()
+        narration.clear()
+        pet._show_random_dialogue(category)
+        assert narration == [check(pet, category)], category
+
+
+def test_interactions_independent_of_captions_but_respect_silence_and_privacy(pet, narration):
+    c = pet.companion
+    c.option("bubbles", False)
+    pet._on_pet_action("happy")
+    pet._on_pet_action("happy")
+    assert len(narration) == 1 and narration[0] in pet.dialogue_config["bubbles"]["happy"]
+    assert not pet._bubble.isVisible()
+    c.option("silent", True)
+    pet._on_pet_action("angry")
+    c.option("silent", False)
+    c.listening = True
+    pet._show_random_dialogue("tap")
+    c.listening = False
+    c.option("voice", False)
+    pet._on_pet_action("reset")
+    assert len(narration) == 1
+    c.data.options["voice"] = True
+    c.option("bubbles", True)
+    pet._show_bubble("不应朗读调试信息和个人数据")
+    assert len(narration) == 1
+
+
+def test_landing_and_right_placement_have_different_readings(pet, narration):
+    pos = pet.rect().center()
+    QTest.mousePress(pet, Qt.RightButton, pos=pos)
+    QTest.mouseRelease(pet, Qt.RightButton, pos=pos - QPoint(30, 0))
+    move = check(pet, "move")
+    assert narration == [move] and pet.state_machine.current == PetState.IDLE
+    QTest.mousePress(pet, Qt.LeftButton, pos=pos)
+    pet._begin_grab(pet.mapToGlobal(pos))
+    pet.player.update(450)
+    grab = check(pet, "grab")
+    QTest.mouseRelease(pet, Qt.LeftButton, pos=pos)
+    pet._grab_ground_y = pet.y()
+    pet._tick_physics()
+    assert narration == [move, grab, check(pet, "land")]
+
+
+def test_flight_arrival_works_when_captions_are_disabled(pet, narration, clock):
+    c = pet.companion
+    c.option("bubbles", False)
+    c.fly()
+    clock(2.2)
+    c.frame(2.2)
+    assert len(narration) == 2
+    assert narration[0] in pet.dialogue_config["bubbles"]["fly"]
+    assert narration[1] in pet.dialogue_config["bubbles"]["fly_land"]
+    assert not pet._bubble.isVisible()
+
+
+@pytest.mark.parametrize("initial", [True, False])
+def test_changing_captions_in_flight_preserves_arrival(pet, narration, clock, initial):
+    c = pet.companion
+    c.option("bubbles", initial)
+    c.fly()
+    clock(1)
+    c.option("bubbles", not initial)
+    clock(1.2)
+    c.frame(2.2)
+    assert len(narration) == 2 and narration[-1] in pet.dialogue_config["bubbles"]["fly_land"]
+    assert pet._bubble.isVisible() is not initial
+
+
+def test_action_plan_reads_only_the_confirmed_action_not_private_task(panel, pet, narration):
+    panel.navigate(5)
+    chat = panel.chat_pane
+    chat.input.setText("添加待办 私人内容，然后开心")
+    chat.send_message()
+    assert chat.review.isVisible() and not narration
+    chat.review.confirm.click()
+    assert narration == [check(pet, "happy")]
+    assert "私人内容" not in narration[0]
+
+
+@pytest.mark.parametrize("end", ["done", "failed", "cancelled", "idle", "disconnect"])
+def test_dsh_finishes_only_its_own_reading_pose_and_uses_public_cues(pet, narration, end):
+    from src.voice_lines import LINES
+
+    c = pet.companion
+    c.dsh_reaction("thinking")
+    assert c.pose == "read" and narration and narration[-1] in LINES
+    c.dsh_reaction("working")
+    assert len(narration) == 2 and narration[-1] in LINES
+    if end == "disconnect":
+        c.dsh.close()
+    else:
+        c.dsh_reaction(end)
+    assert c.pose is None and pet.state_machine.current != PetState.READ
+    if end in ("done", "failed", "cancelled"):
+        assert len(narration) == 3
+        assert narration[-1] == pet._bubble.text() and narration[-1] in LINES
+    else:
+        assert len(narration) == 2
+
+
+def test_focus_reading_does_not_require_dsh_and_never_reads_a_task(pet, narration):
+    c = pet.companion
+    c.option("quiet_focus", False)
+    pet._start_focus_timer(300, "专注")
+    assert c.pose == "read" and narration == ["专注计时开始"]
+    c.dsh.close()
+    c.dsh_reaction("done")
+    assert c.pose == "read" and len(narration) == 1
+    pet._cancel_focus_timer()
+    pet._start_focus_timer(300, "专注", restoring=True)
+    assert len(narration) == 1
+    pet._cancel_focus_timer()
+    c.option("quiet_focus", True)
+    pet._start_focus_timer(300, "专注")
+    assert len(narration) == 1
+
+
+def test_dsh_does_not_speak_over_chat_or_with_background_speech_disabled(pet, narration):
+    c = pet.companion
+    c.option("ambient", False)
+    c.dsh_reaction("thinking")
+    c.dsh_reaction("working")
+    c.dsh_reaction("approval")
+    assert c.pose is None and not narration
+    c.option("ambient", True)
+    c.dsh_reaction("approval")
+    assert narration == [pet._bubble.text()]
+
+
 def test_quick_sit_sleep_and_click_wake_replace_the_correct_line(panel, pet, clock):
     panel.home_buttons["sit"].click()
     check(pet, "sit")

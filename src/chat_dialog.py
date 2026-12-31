@@ -111,6 +111,17 @@ def _local_reply(message: str, journal=None):
     )
 
 
+class ConversationHistory(QTextBrowser):
+    """Keep the last reply visible as the speech and status rows change height."""
+
+    def resizeEvent(self, event):
+        bar = self.verticalScrollBar()
+        following = bar.value() == bar.maximum()
+        super().resizeEvent(event)
+        if following:
+            bar.setValue(bar.maximum())
+
+
 class ChatPane(QWidget):
     def __init__(self, companion):
         super().__init__()
@@ -133,7 +144,7 @@ class ChatPane(QWidget):
         self.read_aloud.clicked.connect(lambda active: companion.option("voice", active))
         self.read_aloud.setChecked(companion.data.options["voice"])
         companion.changed.connect(self.sync_voice)
-        self.history = QTextBrowser()
+        self.history = ConversationHistory()
         self.history.setOpenLinks(False)
         self.history.setAccessibleName("当前对话")
         self.history.document().setMaximumBlockCount(150)
@@ -274,7 +285,7 @@ class ChatPane(QWidget):
 
     def open_settings(self):
         self.cancel()
-        self.companion.stop_voice()
+        self.companion.stop_panel_voice()
         self.setup.open()
         self.pages.setCurrentWidget(self.setup)
 
@@ -299,7 +310,7 @@ class ChatPane(QWidget):
                 or self.reply is not None or self.turn is not None or self.dictation.active):
             return
         self.cancel()
-        self.companion.stop_voice()
+        self.companion.stop_panel_voice()
         self.dsh_page.reset()
         self.pages.setCurrentWidget(self.dsh_page)
         self.dsh_page.code.setFocus()
@@ -311,7 +322,7 @@ class ChatPane(QWidget):
 
     def show_memories(self):
         self.cancel()
-        self.companion.stop_voice()
+        self.companion.stop_panel_voice()
         self.editor.refresh()
         self.pages.setCurrentWidget(self.editor)
         self.editor.draft.setFocus()
@@ -327,7 +338,7 @@ class ChatPane(QWidget):
         self.setup.reset()
         if self.pages.currentWidget() in (self.setup, self.review):
             self.pages.setCurrentWidget(self.conversation)
-        self.companion.stop_voice()
+        self.companion.stop_panel_voice()
         super().hideEvent(event)
 
     def clear(self, *_):
@@ -338,7 +349,7 @@ class ChatPane(QWidget):
     def reset_history(self):
         self.messages.clear()
         self.history.clear()
-        self.companion.stop_voice()
+        self.companion.stop_panel_voice()
         self.append(False, f"{self.companion.data.options['nickname']}，今天的旅途还顺利吗？")
         self.content.setCurrentWidget(self.welcome)
         provider = self.provider()
@@ -655,8 +666,9 @@ class ChatPane(QWidget):
         if action == "stand":
             if state not in {PetState.SIT, PetState.SIT_ENTER}:
                 return "坐下后说「起身」，睡着后说「醒醒」就好。"
-            return pet._request_sit_stand() or accepted
-        line = pet._on_pet_action(action)
+            return pet._request_sit_stand(chat_reply=True) or accepted
+        # answer() owns speech for direct chat commands, including its privacy checks.
+        line = pet._on_pet_action(action, chat_reply=True)
         return "等我结束当前动作再试吧。" if line is False else line or accepted
 
     def answer(self, answer, *, speak=True):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import time
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
@@ -46,11 +47,16 @@ class Companion(QObject):
         self.data = self.store.load() if self.store else Journal()
         self.memories = MemoryStore(path.with_name(MEMORY_FILE) if path else None)
         self.panel = self.voice = None
+        self._waiting_actions = deque(maxlen=2)
+        self._action_voice_active = False
         self.japanese = JapaneseVoice(self)
         self.japanese.notice.connect(self.feedback.emit)
+        self.japanese.finished.connect(self._next_action_voice)
         self.dsh = DshLink(self)
         self.dsh.event.connect(self.dsh_reaction)
         self.dsh.notice.connect(self.feedback.emit)
+        self._dsh_reading = False
+        self.dsh.changed.connect(self._check_dsh_reading)
         self._last_dsh_motion = -1e9
         self.listening = False
         self.flight = None
@@ -253,7 +259,7 @@ class Companion(QObject):
             else:
                 p.settings.setdefault("behavior", {})["show_bubbles"] = value
             if not value:
-                p._hide_bubble()
+                p._hide_bubble(keep_dialogue=True)
         elif key == "pause_hidden":
             p._set_pause_when_hidden(value)
         elif key == "quiet_focus":
@@ -280,6 +286,12 @@ class Companion(QObject):
         self.mark()
 
     def speak(self, message, *, preview=False):
+        # A new conversation reply, notification or preview takes precedence.
+        self._action_voice_active = False
+        self._waiting_actions.clear()
+        self._read_aloud(message, preview=preview)
+
+    def _read_aloud(self, message, *, preview=False):
         if self.listening or self.quiet or self.closing or self.pet.isolated or not (preview or self.data.options["voice"]):
             return
         if self.japanese.mode != "system":
@@ -295,13 +307,53 @@ class Companion(QObject):
                 if not voices:
                     raise RuntimeError
                 self.voice.setVoice(voices[0])
+                self.voice.stateChanged.connect(self._system_voice_changed)
             self.voice.say(message)
         except (RuntimeError, ImportError):
             self.voice = None
             self.data.options["voice"] = False
             self.mark("未找到系统中文语音，请先安装 Windows 中文语音包。")
 
+    def _voice_busy(self):
+        if self.japanese.mode == "system" and self.voice is not None:
+            return self.voice.state() not in (self.voice.State.Ready, self.voice.State.Error)
+        return bool(self.japanese.status)
+
+    def speak_interaction(self, message, *, automatic=False):
+        if self._voice_busy():
+            if not (automatic or self.quiet or self.listening or self.closing) and self.data.options["voice"]:
+                self._waiting_actions.append((time.monotonic() + 7, message))
+            return
+        self.speak(message)
+        self._action_voice_active = self._voice_busy()
+
+    def _system_voice_changed(self, state):
+        if self.voice is not None and state == self.voice.State.Ready:
+            self._next_action_voice()
+
+    def _next_action_voice(self):
+        self._action_voice_active = False
+        p = self.pet
+        if (self.closing or self.listening or self.quiet or not self.data.options["voice"]
+                or p._paused_at is not None or not p.isVisible() or p._bubble_important):
+            self._waiting_actions.clear()
+            return
+        while self._waiting_actions:
+            expires, text = self._waiting_actions.popleft()
+            if time.monotonic() <= expires:
+                self._read_aloud(text)
+                self._action_voice_active = self._voice_busy()
+                return
+
+    def stop_panel_voice(self):
+        # A public interaction continues on the desktop after the journal closes.
+        # Conversation replies, dictation and voice previews remain panel-bound.
+        if not self._action_voice_active or self.listening or not self._voice_busy():
+            self.stop_voice()
+
     def stop_voice(self):
+        self._action_voice_active = False
+        self._waiting_actions.clear()
         self.japanese.stop()
         if self.listening and self.panel and hasattr(self.panel, "chat_pane"):
             self.panel.chat_pane.dictation.stop()
@@ -315,8 +367,14 @@ class Companion(QObject):
         if self.data.options["chime" if name == "chime" else "game_sound"]:
             self.sounds.play(name)
 
+    def _check_dsh_reading(self):
+        if not self.dsh.ready and self._dsh_reading and not self.closing:
+            self.end_pose()
+
     def dsh_reaction(self, state):
         p = self.pet
+        if self._dsh_reading and state not in ("thinking", "working") and not self.closing:
+            self.end_pose()
         if (self.quiet or self.listening or self.closing or self.full_hidden or self.flight
                 or not p.isVisible() or p._paused_at is not None or p._context_menu_open
                 or p._press_active or p._bubble_important or p.focus_timer.active):
@@ -325,12 +383,16 @@ class Companion(QObject):
         if current not in (PetState.IDLE, PetState.BLINK, PetState.READ):
             return
         now = time.monotonic()
+        line = ""
         if state == "thinking" and now - self._last_dsh_motion > 12 and not self.pose:
-            self.show_pose("read")
-            self._last_dsh_motion = now
+            if self.show_pose("read"):
+                self._dsh_reading = True
+                self._last_dsh_motion = now
+                line = "让我翻翻书，想一想。"
         elif state == "working" and now - getattr(self, "_last_dsh_magic", -1e9) > 10:
             self.overlay.burst("magic")
             self._last_dsh_magic = now
+            line = "我来试试这个办法。"
         elif state in ("approval", "done", "cancelled", "failed"):
             line = {
                 "approval": "DSH 在等你确认或回答，去看一眼吧。",
@@ -343,6 +405,9 @@ class Companion(QObject):
             if state == "done":
                 self.overlay.burst("star")
             p._show_bubble(line)
+        # DSH supplies a state only. Never read a task, approval code or tool result.
+        if line and self.data.options["ambient"]:
+            self.speak_interaction(line, automatic=True)
 
     def notify(self, message, force=False):
         if getattr(self, "_starting", False):
@@ -363,7 +428,7 @@ class Companion(QObject):
 
     def react(self, message, kind="heart", animate=True, *, category=None):
         p = self.pet
-        line = p._show_random_dialogue(category, fallback=message) if category else None
+        line = p._show_random_dialogue(category, fallback=message, speak=False) if category else None
         self.mark(line or message)
         if kind in ("magic", "star"):
             self.play("magic")
@@ -374,10 +439,8 @@ class Companion(QObject):
         self.overlay.burst(kind)
         if not category:
             p._show_bubble(message)
-        # A suppressed repeat must not restart speech or interrupt a reminder.
-        # With captions disabled, voice remains an independent opt-in.
-        if not p._bubble_important and (not category or line or not self.data.options["bubbles"]):
-            self.speak(line or message)
+        if not p._bubble_important and (not category or line):
+            self.speak_interaction(line or message)
 
     def pat(self, point=None):
         if time.monotonic() - self._last_pat < 0.65:
@@ -448,6 +511,7 @@ class Companion(QObject):
         p.state_machine.request_transition(
             PetState.READ if name == "read" else PetState.EAT, name, force=True
         )
+        self._dsh_reading = False
         self.pose = name
         self.pose_left = 2.6
         p._set_scaled_pixmap(pm)
@@ -455,6 +519,7 @@ class Companion(QObject):
 
     def end_pose(self):
         if self.pose:
+            self._dsh_reading = False
             self.pose = None
             self.pet.state_machine.request_transition(PetState.IDLE, "pose complete", force=True)
             self.pet.player.play("idle")
@@ -535,7 +600,7 @@ class Companion(QObject):
         p.move(round(x), round(y))
         if t >= 1.0:
             self.end_flight()
-            if p._bubble_category == "fly" and p._bubble_timer.isActive():
+            if p._bubble_category == "fly" and p._dialogue_active():
                 p._show_random_dialogue("fly_land")
         return True
 

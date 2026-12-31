@@ -1,6 +1,8 @@
 import json
 import wave
 
+import pytest
+
 from src import japanese_voice as jp
 from src.voice_lines import GREETING, LINES
 from src.voice_pack import approved
@@ -105,3 +107,121 @@ def test_worker_protocol_lookahead_and_segmentation():
     phrase = "我们一起走吧。" * 70
     pieces = list(phrases(phrase, 48))
     assert "".join(pieces) == phrase and max(map(len, pieces)) <= 48
+
+
+def test_every_interaction_line_has_a_japanese_reading(pet):
+    lines = {line for group in pet.dialogue_config["bubbles"].values() for line in group}
+    missing = sorted(line for line in lines if not LINES.get(line, "").strip())
+    assert not missing, (len(missing), missing[:4])
+    assert all(any("ぁ" <= ch <= "ヿ" for ch in LINES[line]) for line in lines)
+
+
+@pytest.fixture
+def playing(pet, tmp_path, monkeypatch):
+    """Use distinct, synthetic PCM fixtures through the real Japanese player queue."""
+    c = pet.companion
+    root = pack(tmp_path / "voice-ja")
+    c.japanese.configure(tmp_path, root)
+    c.data.options["voice"] = True
+    text_for_audio = {}
+    for group in ("fly", "fly_land", "happy", "angry", "magic", "tap", "hat", "hungry"):
+        for line in pet.dialogue_config["bubbles"][group]:
+            audio = (len(text_for_audio) + 101).to_bytes(2, "little") * 5000
+            with wave.open(str(jp.phrase_file(root, line)), "wb") as f:
+                f.setparams((1, 2, 24000, 0, "NONE", ""))
+                f.writeframes(audio)
+            text_for_audio[audio] = line
+    text_for_audio[jp.read_clip(jp.phrase_file(root, GREETING))] = GREETING
+    started = []
+    monkeypatch.setattr(c.japanese.player, "play", lambda audio: started.append(text_for_audio[audio]))
+    return started
+
+
+def test_landing_waits_for_takeoff_audio_to_finish(pet, playing):
+    c = pet.companion
+    c.fly()
+    takeoff = pet._bubble.text()
+    c.frame(2.2)
+    landing = pet._bubble.text()
+    assert takeoff != landing and playing == [takeoff]
+    c.japanese.player.finished.emit()
+    assert playing == [takeoff, landing]
+    c.japanese.player.finished.emit()
+    assert not c.japanese.status
+
+
+def test_interactions_wait_for_chat_but_new_chat_replaces_pending_actions(pet, playing):
+    c = pet.companion
+    c.speak(GREETING)
+    first = pet._show_random_dialogue("happy")
+    second = pet._show_random_dialogue("angry")
+    assert playing == [GREETING]
+    c.japanese.player.finished.emit()
+    assert playing == [GREETING, first]
+    c.japanese.player.finished.emit()
+    assert playing == [GREETING, first, second]
+    pet._show_random_dialogue("magic")
+    c.speak(GREETING)
+    c.japanese.player.finished.emit()
+    assert playing == [GREETING, first, second, GREETING]
+
+
+@pytest.mark.parametrize("cancel", ["silent", "stop", "timeout", "hidden", "listening", "focus"])
+def test_waiting_actions_never_replay_after_stop_or_privacy_change(pet, playing, cancel, monkeypatch):
+    c = pet.companion
+    c.speak(GREETING)
+    pet._show_random_dialogue("magic")
+    assert playing == [GREETING]
+    if cancel == "silent":
+        c.option("silent", True)
+        c.option("silent", False)
+    elif cancel == "stop":
+        c.stop_voice()
+    elif cancel == "hidden":
+        pet.hide()
+    elif cancel == "listening":
+        c.listening = True
+    elif cancel == "focus":
+        pet._start_focus_timer(120, "专注")
+    else:
+        import time
+        later = time.monotonic() + 15
+        monkeypatch.setattr(time, "monotonic", lambda: later)
+    c.japanese.player.finished.emit()
+    assert playing == [GREETING] and not c.japanese.status
+
+
+def test_background_dialogue_never_interrupts_or_queues_behind_chat(pet, playing):
+    c = pet.companion
+    pet._hide_bubble()
+    c.speak(GREETING)
+    pet._show_random_dialogue("hungry", automatic=True)
+    c.japanese.player.finished.emit()
+    assert playing == [GREETING]
+
+
+@pytest.mark.parametrize("leave", ["close", "first_chat", "leave_chat"])
+def test_panel_navigation_preserves_flight_but_still_stops_private_audio(panel, pet, playing, leave):
+    c = pet.companion
+    if leave == "leave_chat":
+        panel.navigate(5)
+    c.fly()
+    takeoff = pet._bubble.text()
+    c.frame(2.2)
+    landing = pet._bubble.text()
+    if leave == "close":
+        panel.hide()
+    else:
+        panel.navigate(5 if leave == "first_chat" else 0)
+    assert c.japanese.player_busy and playing == [takeoff]
+    c.japanese.player.finished.emit()
+    assert playing == [takeoff, landing]
+    c.japanese.player.finished.emit()
+    c.open(5)
+    c.speak(GREETING)
+    assert c.japanese.player_busy
+    panel.navigate(0)
+    assert not c.japanese.player_busy and not c.japanese.status
+    c.speak(GREETING, preview=True)
+    panel.hide()
+    assert not c.japanese.player_busy and not c.japanese.status

@@ -1,4 +1,4 @@
-伊蕾娜 · 旅行手帐    Windows 桌宠 · 源码版    2.3.0
+伊蕾娜 · 旅行手帐    Windows 桌宠 · 源码版    2.3.1
 桌宠开发  @yln20201314
 版本与校验  https://github.com/yln20201314/ElainaDesktopPet-Home
 B 站 UID 1736824114    抖音号 yln201314999

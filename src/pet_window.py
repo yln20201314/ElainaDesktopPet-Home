@@ -640,7 +640,7 @@ class PetWindow(QWidget):
         if self._debug_mode:
             print(message, flush=True)
 
-    def _on_pet_action(self, action_name: str, checked: bool = False):
+    def _on_pet_action(self, action_name: str, checked: bool = False, *, chat_reply=False):
         """Return False for a rejected request, otherwise an optional dialogue line."""
         if self._paused_at is not None:
             return False
@@ -678,7 +678,7 @@ class PetWindow(QWidget):
                     self._debug_print(f"new anger_end_time = {self.behavior.anger_end_time:.3f}")
         elif action_name == "wake":
             if self._request_wake():
-                return self._show_random_dialogue("greeting")
+                return self._show_random_dialogue("greeting", speak=not chat_reply)
             return False
         elif action_name in {"sit", "stand", "sleep"}:
             before = self.state_machine.current
@@ -687,10 +687,10 @@ class PetWindow(QWidget):
             seated = before in {PetState.SIT, PetState.SIT_ENTER, PetState.SIT_EXIT}
             if action_name == "stand" and not seated:
                 if self.state_machine.current == PetState.SLEEP_EXIT:
-                    self._show_random_dialogue("greeting")
+                    self._show_random_dialogue("greeting", speak=not chat_reply)
                 return
             category = "sleep_seated" if action_name == "sleep" and seated else action_name
-            return self._show_random_dialogue(category)
+            return self._show_random_dialogue(category, speak=not chat_reply)
         elif action_name in {"walk_left", "walk_right"}:
             direction = WalkDirection.LEFT if action_name == "walk_left" else WalkDirection.RIGHT
             if self.state_machine.current != PetState.IDLE or not self.walk_assets.walk_pool(direction):
@@ -817,7 +817,11 @@ class PetWindow(QWidget):
                 self.companion.stop_voice()
         self._focus_ui_timer.start()
         self._update_focus_timer()
-        self._show_bubble(f"{label}计时开始")
+        message = f"{label}计时开始"
+        self._show_bubble(message)
+        if (not restoring and not self.companion.quiet and not self._bubble_important
+                and label in ("专注", "休息") and self.isVisible() and self._paused_at is None):
+            self.companion.speak_interaction(message)
 
     def _cancel_focus_timer(self, checked=False, *, pausing=False):
         if self.companion.pose == "read":
@@ -1579,13 +1583,26 @@ class PetWindow(QWidget):
         self._hide_bubble()
         super().hideEvent(event)
 
-    def _show_random_dialogue(self, category: str, *, automatic=False, fallback=""):
-        """Respond to a new action immediately. Never replay suppressed lines later."""
-        if self._paused_at is not None or not self.isVisible() or not self._can_show_bubble():
+    def _dialogue_active(self):
+        # Voice-only interactions need the same repeat window and flight ownership
+        # as captions, without starting an invisible bubble timer.
+        return self._bubble_timer.isActive() or (
+            self._bubble_category is not None and time.monotonic() - self._bubble_since < 4.2
+        )
+
+    def _show_random_dialogue(self, category: str, *, automatic=False, fallback="", speak=True):
+        """Pick one line for the caption, voice, and optional chat response."""
+        c = self.companion
+        if self._paused_at is not None or not self.isVisible() or c.quiet or c.closing:
             return
-        if automatic and (not self.companion.data.options["ambient"] or self.focus_timer.active):
+        if self._bubble_important and self._bubble_timer.isActive():
             return
-        if self._bubble_timer.isActive():
+        caption = self._can_show_bubble()
+        if not caption and speak and not c.data.options["voice"]:
+            return
+        if automatic and (not c.data.options["ambient"] or self.focus_timer.active):
+            return
+        if self._dialogue_active():
             previous = self._bubble_category
             if automatic:
                 return
@@ -1594,17 +1611,20 @@ class PetWindow(QWidget):
                 return
         phrase = self._dialogue.draw(category, fallback)
         if phrase:
-            self._show_bubble(phrase, category=category)
-            c = self.companion
-            if (category in ("tap", "hat", "stroke") and not automatic and c.japanese.mode != "system"
-                    and not c.japanese.status):
-                c.speak(phrase)
+            if caption:
+                self._show_bubble(phrase, category=category)
+            else:
+                self._bubble_category = category
+                self._bubble_since = time.monotonic()
+            if speak:
+                c.speak_interaction(phrase, automatic=automatic)
             return phrase
 
-    def _hide_bubble(self):
+    def _hide_bubble(self, *, keep_dialogue=False):
         self._bubble_timer.stop()
         self._bubble_important = False
-        self._bubble_category = None
+        if not keep_dialogue:
+            self._bubble_category = None
         if self._bubble is not None:
             self._bubble.hide()
 
@@ -2254,7 +2274,7 @@ class PetWindow(QWidget):
         self._debug_print("SIT_EXIT START")
         self._start_clip("sit_exit", PetState.SIT_EXIT)
 
-    def _request_sit_stand(self):
+    def _request_sit_stand(self, *, chat_reply=False):
         if self.state_machine.current not in {PetState.SIT, PetState.SIT_ENTER}:
             return
         self._pending_steps.clear()
@@ -2263,7 +2283,7 @@ class PetWindow(QWidget):
         if self._sit_exit_requested:
             return
         self._debug_print("SIT CLICK -> STAND REQUEST")
-        line = self._show_random_dialogue("stand")
+        line = self._show_random_dialogue("stand", speak=not chat_reply)
         if self.state_machine.current == PetState.SIT_ENTER:
             self._start_sit_exit()
             return line

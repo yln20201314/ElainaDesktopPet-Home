@@ -4,7 +4,9 @@ import json
 
 import pytest
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QTextCursor
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
+from PySide6.QtTest import QTest
 
 
 @pytest.fixture
@@ -16,6 +18,50 @@ def chat(panel):
 def send(chat, text):
     chat.input.setText(text)
     chat.send_message()
+
+
+def assert_latest_visible(history):
+    cursor = QTextCursor(history.document())
+    cursor.movePosition(QTextCursor.End)
+    rect = history.cursorRect(cursor)
+    assert 0 <= rect.top() <= rect.bottom() < history.viewport().height()
+    bar = history.verticalScrollBar()
+    assert bar.value() == bar.maximum()
+
+
+@pytest.mark.parametrize("size", [(780, 520), (995, 755)])
+def test_latest_reply_stays_visible_when_speech_status_changes(chat, panel, size):
+    panel.resize(*size)
+    for _ in range(8):
+        send(chat, "你好")
+    QTest.qWait(30)
+    assert chat.history.verticalScrollBar().maximum() > 0
+    chat.append(True, "你真好")
+    chat.answer("谢谢你，我也很高兴遇见你。", speak=False)
+    reader = chat.companion.japanese
+    for status in ("伊蕾娜正在朗读 · 日语", "正在准备日语朗读，首次加载可能较慢…" * 3, ""):
+        reader._status(status)
+        QTest.qWait(35)
+        assert_latest_visible(chat.history)
+    assert chat.history.toPlainText().endswith("谢谢你，我也很高兴遇见你。")
+
+
+def test_resize_and_speech_preserve_manual_scrolling_until_next_send(chat, panel):
+    panel.resize(995, 755)
+    for _ in range(12):
+        send(chat, "你好")
+    QTest.qWait(30)
+    bar = chat.history.verticalScrollBar()
+    bar.setValue(40)
+    chat.companion.japanese._status("正在合成下一句…")
+    QTest.qWait(30)
+    assert bar.value() == 40
+    send(chat, "我喜欢你")
+    QTest.qWait(30)
+    assert_latest_visible(chat.history)
+    panel.resize(780, 520)
+    QTest.qWait(40)
+    assert_latest_visible(chat.history)
 
 
 def test_three_modes_and_first_run(chat, pet):

@@ -2,15 +2,21 @@
 
 <img align="right" src="assets/elaina/idle/001.png" width="158" alt="伊蕾娜桌宠待机画面">
 
-Windows x64 · v2.3.0 · 非官方同人项目
+Windows x64 · v2.3.1 · 非官方同人项目
 
 桌宠开发 **[@yln20201314](https://github.com/yln20201314)** ｜ [B 站 UID 1736824114](https://space.bilibili.com/1736824114) ｜ 抖音号 `yln201314999`
 
 **非商业源码公开** · [使用许可](LICENSE) · [操作与隐私说明](GUIDE.md) · [署名与素材说明](CREDITS.txt)
 
-这是一款带旅行手帐的 Windows 桌宠，支持陪伴互动、待办与专注计时、本机记忆、语音和可选的桌面 Agent。这里提供伊蕾娜桌宠 2.3.0 的源码和运行需要的 89 份素材。无需另找素材，也不需要 API Key 即可开始互动。
+这是一款带旅行手帐的 Windows 桌宠，支持陪伴互动、待办与专注计时、本机记忆、语音和可选的桌面 Agent。这里提供伊蕾娜桌宠 2.3.1 的源码和运行需要的 89 份素材。无需另找素材，也不需要 API Key 即可开始互动。
 
 允许个人非商业使用、学习、修改，以及依照 GitHub 平台条款 Fork 并提交改进。请保留署名和许可，改版注明改动。未经许可禁止商用、收费代装、转售及另行分发。具体范围及例外见 [LICENSE](LICENSE)。本许可包含商业使用限制，不属于 OSI 开源许可。
+
+## 2.3.1 更新
+
+- 修复朗读时聊天区域变矮、最新回复被遮住的问题。上翻看聊天记录时，朗读栏变化会保留阅读位置。
+- 所有互动菜单动作、左右键拖放、起飞与着陆、点心、换装和出游都可以朗读。关闭气泡仍能听到声音。到「个性设置」打开「朗读回复与互动」。
+- 本次补齐了 43 组共 262 句气泡的日语译文。配套日语音频和模型仅随完整版提供。DSH 只会使用固定提示语，不朗读任务正文。
 
 ## 2.3.0 更新
 
@@ -46,7 +52,7 @@ python -m pytest -q --basetemp ".pytest-tmp-validation-$([guid]::NewGuid().ToStr
 python main.py --panel
 ```
 
-退出桌宠后运行 `.\build.bat` 即可构建，输出目录为 `dist/2.3.0/ElainaDesktopPetSource/`。要在本机验证 ZIP 和 MSI 的打包流程，还需安装 .NET SDK，运行 `dotnet tool install wix --tool-path build/publisher --version 4.0.6`，再运行 `.\build.bat release` 和 `python tools/audit_release.py`。第三方软件遵循[各自许可](licenses/NOTICE.txt)。
+退出桌宠后运行 `.\build.bat` 即可构建，输出目录为 `dist/2.3.1/ElainaDesktopPetSource/`。要在本机验证 ZIP 和 MSI 的打包流程，还需安装 .NET SDK，运行 `dotnet tool install wix --tool-path build/publisher --version 4.0.6`，再运行 `.\build.bat release` 和 `python tools/audit_release.py`。第三方软件遵循[各自许可](licenses/NOTICE.txt)。
 
 ## 作者发布的 Windows 试用包
 
@@ -58,14 +64,15 @@ python main.py --panel
 
 | 版本 | 文件名 | ZIP 的 SHA-256 |
 | --- | --- | --- |
-| 2.3.0（含日语语音包） | `ElainaDesktopPet-2.3.0-win-x64-JP.zip` | `99c9c9a89328d62145d1de4c63656c138d25818e02c5bbda3c76f94e61fe93a8` |
+| 2.3.1（含日语语音包） | `ElainaDesktopPet-2.3.1-win-x64-JP.zip` | `28a2a5269cfa74e103c2aca5ec85c919f1dccea7296bea55a985e4fe9f73bcfc` |
+| 2.3.0（历史记录） | `ElainaDesktopPet-2.3.0-win-x64-JP.zip` | `99c9c9a89328d62145d1de4c63656c138d25818e02c5bbda3c76f94e61fe93a8` |
 | 2.2.2（历史记录） | `ElainaDesktopPet-2.2.2-win-x64.zip` | `7413b96009e46779f4664a40a076b3ad4cffa0710b9b7ec13c870d9c1ea40f2d` |
 | 2.2.1（历史记录） | `ElainaDesktopPet-2.2.1-win-x64.zip` | `f174ad61ba9a2b01393b92d80fde7dfbe8597365695b6f0b157043d9b87e207a` |
 
 在下载目录的 PowerShell 中可运行以下只读命令，比较完整的 64 位结果。
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath '.\ElainaDesktopPet-2.3.0-win-x64-JP.zip').Hash
+(Get-FileHash -Algorithm SHA256 -LiteralPath '.\ElainaDesktopPet-2.3.1-win-x64-JP.zip').Hash
 ```
 
 2.2.2 在手帐和托盘增加开发者署名，整合图片资源并在启动时核验。2.2.1 的旧分享已取消。该版随包文档中「未对外发布」是构建阶段的旧说明，曾创建试用分享。新说明不追溯改变旧版的许可。

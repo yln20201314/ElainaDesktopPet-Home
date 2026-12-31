@@ -467,7 +467,7 @@ class TravelPanel(QDialog):
             self.courier.pause()
         if hasattr(self, "chat_pane"):
             self.chat_pane.cancel()
-        self.c.stop_voice()
+        self.c.stop_panel_voice()
         super().hideEvent(event)
 
     def changeEvent(self, event):
@@ -478,7 +478,7 @@ class TravelPanel(QDialog):
             event.type() == QEvent.WindowStateChange and self.isMinimized()
         ):
             if hasattr(self, "chat_pane") and self.chat_pane.isVisible():
-                self.c.stop_voice()
+                self.c.stop_panel_voice()
             if hasattr(self, "courier"):
                 self.courier.pause()
 

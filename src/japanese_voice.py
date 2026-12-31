@@ -59,6 +59,7 @@ def read_clip(path):
 class JapaneseVoice(QObject):
     changed = Signal()
     notice = Signal(str)
+    finished = Signal()
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -196,7 +197,7 @@ class JapaneseVoice(QObject):
             self.request = b""
             self.release.start(120000)
             if not self.player_busy:
-                self._status("")
+                self._complete()
         elif self.player_busy:
             self.next_pcm = pcm
         else:
@@ -220,8 +221,15 @@ class JapaneseVoice(QObject):
         if self.next_pcm is not None:
             pcm, self.next_pcm = self.next_pcm, None
             self._play(pcm)
+        elif self.pending:
+            self._status("正在合成下一句…")
         else:
-            self._status("正在合成下一句…" if self.pending else "")
+            self._complete()
+
+    def _complete(self):
+        # Neither cancellation nor a pause between segments is a finished reply.
+        self._status("")
+        self.finished.emit()
 
     def _failure(self):
         self.stop(unload=True)
